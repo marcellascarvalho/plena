@@ -90,3 +90,8 @@ fieldset{border:0;padding:0;margin:12px 0}legend{font-weight:600;padding:0;margi
 .dc{padding:12px 0;border-top:1px solid var(--line)}.dc:first-of-type{border-top:0;padding-top:0}.dc .g b{display:block}.dc .bs{margin-top:8px;align-items:center}.frase.clara{display:block;width:100%;text-align:center;font:600 16px/1.4 Manrope,Inter,sans-serif;color:var(--ourot);padding:20px 8px}
 .post{border-top:1px solid var(--line);padding:10px 0}.post:first-of-type{border-top:0}.post summary{cursor:pointer;color:var(--ink);min-height:44px}.post summary b{display:block}.txt{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:14px;margin:10px 0}code{word-break:break-all}
 @media(min-width:900px){.painel{grid-template-columns:repeat(2,minmax(0,1fr))}.pqs,.sem{grid-column:1/-1}.pqs{grid-template-columns:repeat(4,1fr)}}
+/* saúde do iPhone */
+.bar14{display:flex;align-items:flex-end;gap:4px;height:72px;margin:14px 0 6px}.bar14 i{flex:1;background:var(--ouro);border-radius:4px 4px 0 0;min-width:0}.bar14 i:last-child{background:var(--act)}.bar14 .z{background:var(--line)}
+.resp{display:grid;place-items:center;gap:20px;padding:30px 0}.resp i{width:120px;height:120px;border-radius:50%;background:var(--ouro);transform:scale(.6)}.resp .ins{transform:scale(1.15);transition:transform 4s ease-in-out}.resp .sol{transform:scale(.6);transition:transform 6s ease-in-out}.resp p{font:700 22px Manrope,Inter,sans-serif}
+.tb{overflow-x:auto;margin:10px 0}.tb table{width:100%;border-collapse:collapse;font-size:15px}.tb th{text-align:left}.tb td,.tb th{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tb code{white-space:nowrap}
