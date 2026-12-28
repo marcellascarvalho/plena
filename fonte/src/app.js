@@ -268,7 +268,7 @@ const F = {
   async novasenha(v) { await ck(sb.auth.updateUser({ password: v.s })); recupera = false; history.replaceState(null, "", location.pathname); if (sheet.open) sheet.close(); toast("Senha salva."); if (!D) await abrir(); },
   async inicio(v, f) { nome = v.nome.trim(); if (!nome) return; const m = new FormData(f).getAll("m"); if (m.length) P.fav = m; P.ini = 1; await prefs(); if (v.obj?.trim()) await salvar("objetivos", { nome: v.obj.trim(), status: "Em andamento", progresso: 0 }); ir("home"); },
   async ficha(v, f) {
-    const { t, id } = f.dataset, x = await ler(t, f, id), cb = depois; if (t === "livros" && !id && !x.v.autor) x.v.autor = (await achaAutor(x.v.titulo)).l.find(o => o.certo)?.autor || null; await salvar(t, x.v, id || null); if (x.velhos.length) await sb.storage.from("cofre").remove(x.velhos); depois = null; sheet.close(); cb?.(); render(); if (!$("#toast").classList.contains("on")) toast("Salvo.");
+    const { t, id } = f.dataset, x = await ler(t, f, id), cb = depois; if (t === "livros" && !id && !x.v.autor) x.v.autor = (await achaAutor(x.v.titulo, true)).l.find(o => o.certo)?.autor || null; await salvar(t, x.v, id || null); if (x.velhos.length) await sb.storage.from("cofre").remove(x.velhos); depois = null; sheet.close(); cb?.(); render(); if (!$("#toast").classList.contains("on")) toast("Salvo.");
   },
   async sub(v, f) { const id = f.dataset.id; await salvar("subtarefas", { titulo: v.t.trim(), tarefa_id: id }); ficha("tarefas", D.tarefas.find(x => x.id === id)); },
   async perfil(v) { nome = v.nome.trim() || nome; P.tema = v.tema; P.ia.nome = v.ia.trim() || "PLENA IA"; await prefs(); render(); sincronizar(); toast("Salvo."); },
@@ -336,11 +336,11 @@ async function paraIA(a) {
 async function visao(alvo, arqs) { try { const r = await ck(sb.functions.invoke("ia", { body: { visao: { alvo, arquivos: await Promise.all(arqs.map(paraIA)) } } })); if (r.erro) throw 0; return r; } catch (e) { if (e instanceof Aviso) throw e; let c = ""; try { c = (await e.context.json()).error; } catch {} throw new Aviso(c === "cota" ? "O limite gratuito da IA foi atingido. Espere um minuto. Se continuar, tente amanhã." : c === "ocupada" ? "O Gemini está com muita procura agora. Tente de novo em alguns minutos." : "A IA não conseguiu ler. Tente uma foto mais próxima e nítida."); } }
 /* autoria pelo título: Open Library e, se ela não tiver, o Gemini */
 const autCache = new Map();
-async function achaAutor(t) {
+async function achaAutor(t, rapido) {
   t = t.trim(); const k = nz(t); if (k.length < 2) return { l: [] }; if (autCache.has(k)) return autCache.get(k); let l = [], ok = false;
-  try { const r = await fetch("https://openlibrary.org/search.json?" + new URLSearchParams({ title: t, limit: 20, fields: "title,author_name,first_publish_year,edition_count" }), { signal: AbortSignal.timeout(9000), credentials: "omit" }); if (r.ok) { l = L.autorias(t, (await r.json()).docs); ok = true; } } catch {}
-  let ia = false; if (!l.length && iaOn) try { l = ((await ck(sb.functions.invoke("ia", { body: { autor: t } }))).opcoes || []).map(o => ({ ...o, certo: false })); ia = l.length > 0; ok = true; } catch {}
-  const r = { l, ia, ok }; if (ok) autCache.set(k, r); return r;
+  try { const r = await fetch("https://openlibrary.org/search.json?" + new URLSearchParams({ title: t, limit: 20, fields: "title,author_name,first_publish_year,edition_count" }), { signal: AbortSignal.timeout(rapido ? 4000 : 9000), credentials: "omit" }); if (r.ok) { l = L.autorias(t, (await r.json()).docs); ok = true; } } catch {}
+  let ia = false; if (!l.length && iaOn && !rapido) try { l = ((await Promise.race([ck(sb.functions.invoke("ia", { body: { autor: t } })), new Promise((_, x) => setTimeout(x, 10000, new Error("tempo")))])).opcoes || []).map(o => ({ ...o, certo: false })); ia = l.length > 0; ok = true; } catch {}
+  const r = { l, ia, ok }; if (ok && (l.length || !rapido)) autCache.set(k, r); return r;
 }
 let auT, auN = 0;
 function sugereAutor(f, ja) {
@@ -402,7 +402,7 @@ const A = {
     esperaIA("Catalogar livros por foto"); let r; try { r = await visao("livros_foto", a.slice(0, 6)); } catch (e) { estante(); throw e; }
     const tem = new Set(D.livros.map(l => nz(l.titulo))); if (!r.livros.length) { estante(); throw new Aviso("Nenhum título ficou legível. Tente mais de perto e com mais luz."); }
     folha(`${r.livros.length} ${r.livros.length === 1 ? "livro encontrado" : "livros encontrados"}`, `<p class="soft" style="margin-bottom:12px">Confira e corrija antes de salvar.${r.ilegiveis ? ` Cerca de ${r.ilegiveis} não ficaram legíveis.` : ""}</p><form data-f="livros">${r.livros.map((l, i) => { const ja = tem.has(nz(l.titulo)); return `<div data-livro style="border-top:1px solid var(--line);padding-top:12px;display:grid;grid-template-columns:auto 1fr;gap:10px"><label class="ck"><input type="checkbox" name="ok" ${ja || l.certeza === "baixa" ? "" : "checked"} aria-label="Incluir ${esc(l.titulo)}"></label><div class="col"><input name="ti" value="${esc(l.titulo)}" aria-label="Título ${i + 1}" maxlength="300"><input name="au" value="${esc(l.autor)}" placeholder="Autoria" aria-label="Autoria ${i + 1}" maxlength="200">${ja ? '<span class="sm soft">Já está no catálogo.</span>' : l.certeza === "baixa" ? '<span class="sm atencao">Leitura incerta. Confira o título.</span>' : ""}</div></div>`; }).join("")}<label>Marcar todos como<select name="status"><option>Quero ler</option><option>Lido</option><option>Lendo</option></select></label><button class="btn">Salvar no catálogo</button></form>`);
-    for (const d of sheet.querySelectorAll("[data-livro]")) { const au = d.querySelector("[name=au]"); if (au.value) continue; const c = (await achaAutor(d.querySelector("[name=ti]").value)).l.find(x => x.certo); if (!au.isConnected) break; if (c && !au.value) au.value = c.autor; }
+    for (const d of sheet.querySelectorAll("[data-livro]")) { const au = d.querySelector("[name=au]"); if (au.value) continue; const c = (await achaAutor(d.querySelector("[name=ti]").value, true)).l.find(x => x.certo); if (!au.isConnected) break; if (c && !au.value) au.value = c.autor; }
   }),
   leia: d => pegaArquivos(iaGoogle ? "image/*,application/pdf" : "image/*", false, async ([a]) => {
     const f = $("form[data-f=ficha]"), at = d.id ? D[d.t].find(x => x.id === d.id) : Object.fromEntries([...new FormData(f)].filter(([k, x]) => typeof x === "string" && x && !["money", "num"].includes(ENT[d.t].f.find(y => y.k === k)?.t))), cb = depois; esperaIA("Lendo o arquivo"); let c = {}, er; try { c = (await visao(d.t, [a])).campos || {}; } catch (e) { er = e; }
