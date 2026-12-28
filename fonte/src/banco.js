@@ -28,5 +28,15 @@ const BANCOS = [[/^nu (pagamentos|financeira|invest)|nubank/i, "Nubank"], [/sico
 /** "Nu Pagamentos S.A. - Instituição de Pagamento (Conta Pré-pag" → "Nubank" */
 export const nomeBanco = s => { const t = String(s || "").trim(); return BANCOS.find(([r]) => r.test(t))?.[1] || t.replace(/\s*[(].*$/, "").replace(/\s+S[./]?A\.?(\s.*)?$/i, "").replace(/\s+-\s+.*$/, "").trim() || t; };
 /** nomes curtos e sem os empréstimos já quitados */
-export const arruma = r => ({ ...r, bancos: r.bancos.map(b => ({ ...b, banco: nomeBanco(b.banco) })), emprestimos: r.emprestimos.filter(e => e.saldo > 0).map(e => ({ ...e, banco: nomeBanco(e.banco) })),
+export const arruma = r => ({ ...r, ...semAcertos(r), bancos: r.bancos.map(b => ({ ...b, banco: nomeBanco(b.banco) })), emprestimos: r.emprestimos.filter(e => e.saldo > 0).map(e => ({ ...e, banco: nomeBanco(e.banco) })),
   contas: r.contas.map(c => { const banco = nomeBanco(c.banco), fim = c.nome.match(/ final \d+$/)?.[0] || "", b = c.nome.slice(0, c.nome.length - fim.length), n = b === c.banco || nomeBanco(b) === banco ? (c.cartao ? "Cartão" : c.poupanca ? "Poupança" : "Conta") : b.replace(/^./, x => x.toUpperCase()); return { ...c, banco, nome: (c.cartao && !/cart[aã]o/i.test(n) ? "Cartão " : "") + n + fim }; }) });
+/** Acertos internos do cartão (atraso, parcelamento, renegociação) não são renda nem gasto novo: no dia da renegociação fica só a parcela nova */
+export function semAcertos(r) {
+  const L = r.lancamentos || [], cart = new Set(r.contas.filter(c => c.cartao).map(c => c.id)), reneg = new Set(L.filter(l => cart.has(l.conta) && /^cr[eé]dito de parcelamento/i.test(l.descricao)).map(l => l.conta + l.data)), dias = new Set([...reneg].map(x => x.slice(-10))); let acertos = 0, fatura = r.pulados?.fatura || 0;
+  const lancamentos = L.filter(l => {
+    if (!cart.has(l.conta)) { if (cart.size && l.tipo === "Despesa" && /^pagamento de fatura/i.test(l.descricao) && !dias.has(l.data)) { fatura++; return false; } return true; }
+    if (/^renegocia[cç][aã]o de pend/i.test(l.descricao)) return true;
+    if (reneg.has(l.conta + l.data) || /^(saldo em atraso|cr[eé]dito de (atraso|parcelamento)|encerramento de d[ií]vida)/i.test(l.descricao)) { acertos++; return false; } return true;
+  }).map(l => l.tipo === "Despesa" && /^(juros|multa)\b/i.test(l.descricao) ? { ...l, categoria: "Serviços" } : l);
+  return { lancamentos, pulados: { ...r.pulados, fatura, acertos } };
+}
