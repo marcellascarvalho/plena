@@ -3,7 +3,7 @@ import { MODULOS, CAMADAS, ENT, TABELAS } from "./schema.js";
 import { PHRASES, AREAS, ORDER } from "./content.js";
 import * as L from "./logic.js";
 import { conducao, ROT } from "./conduz.js";
-import { encaixa, daDivida, pagamento } from "./banco.js";
+import { arruma, encaixa, daDivida, pagamento } from "./banco.js";
 import { EXTRAS, ALARMES, CURIOSIDADES, horarios, dicaLeitura } from "./extras.js";
 import { zipSync, strToU8 } from "fflate";
 const URL_ = "https://wxwekuyivifhybxlhlct.supabase.co", sb = createClient(URL_, "sb_publishable_FIqH3lfZGEiwE5ULthnWxg_pQAaFzvc");
@@ -164,7 +164,7 @@ const BLOCOS = {
 /* Open Finance pela Pluggy: a leitura vem do servidor e quem grava é a própria pessoa, aqui */
 let bc = null, bLido = null;
 const banco = body => ck(sb.functions.invoke("banco", { body })), menosDias = (d, n) => soma(d, -n);
-async function buscaBanco(desde) { try { return await banco({ acao: "buscar", desde }); } catch (e) { let c = ""; try { c = (await e.context.json()).error; } catch {} throw new Aviso(c === "chaves" ? "A Pluggy não aceitou as chaves. Confira PLUGGY_ID e PLUGGY_SECRET no Supabase." : c === "falta configurar" ? "Falta guardar as chaves da Pluggy no Supabase." : "A Pluggy não respondeu agora. Tente de novo em alguns minutos."); } }
+async function buscaBanco(desde) { try { return arruma(await banco({ acao: "buscar", desde })); } catch (e) { let c = ""; try { c = (await e.context.json()).error; } catch {} throw new Aviso(c === "chaves" ? "A Pluggy não aceitou as chaves. Confira PLUGGY_ID e PLUGGY_SECRET no Supabase." : c === "falta configurar" ? "Falta guardar as chaves da Pluggy no Supabase." : "A Pluggy não respondeu agora. Tente de novo em alguns minutos."); } }
 async function gravaBanco(x, r) {
   const ids = {}; for (const c of x.contas) { const { data, error } = await (c.id ? sb.from(c.t).update(c.v).eq("id", c.id) : sb.from(c.t).insert(c.v)).select("id").single(); if (error) throw error; ids[c.ext] = { [c.t === "cartoes" ? "cartao_id" : "conta_id"]: data.id }; }
   for (const l of x.ligar) await ck(sb.from("lancamentos").update({ externo: l.ext, ...ids[l.conta] }).eq("id", l.id));

@@ -24,3 +24,9 @@ export function encaixa(D, r, mapa = {}, fora = []) {
 export const daDivida = e => ({ saldo: e.saldo, externo: e.id, ...(e.restantes != null ? { parcelas_restantes: e.restantes } : {}), ...(e.juros != null ? { juros_mes: e.juros } : {}), ...(e.atrasadas ? { situacao: "Em atraso" } : {}) });
 /** lançamento do banco que parece ser o pagamento desta conta */
 export const pagamento = (D, c) => D.lancamentos.find(l => l.externo && l.tipo === (c.tipo === "Receber" ? "Receita" : "Despesa") && igual(l.valor, c.valor) && perto(l.data, c.vencimento, 10));
+const BANCOS = [[/^nu (pagamentos|financeira|invest)|nubank/i, "Nubank"], [/sicoob|bancoob/i, "Sicoob"], [/banco inter\b|^inter\b/i, "Banco Inter"], [/bradesco/i, "Bradesco"], [/digio/i, "Banco Digio"], [/mercado ?pago/i, "Mercado Pago"], [/picpay/i, "PicPay"], [/ita[uú]/i, "Itaú"], [/santander/i, "Santander"], [/caixa econ/i, "Caixa"], [/banco do brasil/i, "Banco do Brasil"], [/\bc6\b/i, "C6 Bank"]];
+/** "Nu Pagamentos S.A. - Instituição de Pagamento (Conta Pré-pag" → "Nubank" */
+export const nomeBanco = s => { const t = String(s || "").trim(); return BANCOS.find(([r]) => r.test(t))?.[1] || t.replace(/\s*[(].*$/, "").replace(/\s+S[./]?A\.?(\s.*)?$/i, "").replace(/\s+-\s+.*$/, "").trim() || t; };
+/** nomes curtos e sem os empréstimos já quitados */
+export const arruma = r => ({ ...r, bancos: r.bancos.map(b => ({ ...b, banco: nomeBanco(b.banco) })), emprestimos: r.emprestimos.filter(e => e.saldo > 0).map(e => ({ ...e, banco: nomeBanco(e.banco) })),
+  contas: r.contas.map(c => { const banco = nomeBanco(c.banco), fim = c.nome.match(/ final \d+$/)?.[0] || "", b = c.nome.slice(0, c.nome.length - fim.length), n = b === c.banco || nomeBanco(b) === banco ? (c.cartao ? "Cartão" : c.poupanca ? "Poupança" : "Conta") : b.replace(/^./, x => x.toUpperCase()); return { ...c, banco, nome: (c.cartao && !/cart[aã]o/i.test(n) ? "Cartão " : "") + n + fim }; }) });
