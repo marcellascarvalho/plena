@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { MODULOS, CAMADAS, ENT, TABELAS } from "./schema.js";
 import { PHRASES, AREAS, ORDER } from "./content.js";
 import * as L from "./logic.js";
+import { conducao, ROT } from "./conduz.js";
 import { EXTRAS, ALARMES, CURIOSIDADES, horarios, dicaLeitura } from "./extras.js";
 import { zipSync, strToU8 } from "fflate";
 const URL_ = "https://wxwekuyivifhybxlhlct.supabase.co", sb = createClient(URL_, "sb_publishable_FIqH3lfZGEiwE5ULthnWxg_pQAaFzvc");
@@ -21,7 +22,7 @@ const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="
 
 /* ---------- dados ---------- */
 let D = null, U = null, P = {}, nome = "";
-const PADRAO = { tema: "auto", mudo: [], fav: ["agenda", "tasks", "finance"], home: ["atencao", "agenda", "tarefas", "financas", "objetivos", "noticias", "descobertas", "habitos", "equilibrio", "recomendacoes"], oculto: [], auto: { recorrencia: 1, lancamento: 1, objetivo: 1, viagem: 1, documento: 1, reposicao: 1 }, ia: { nome: "PLENA IA", modulos: [] }, horas: ["07:30", "13:00", "20:30"], extras: EXTRAS, ini: 0 };
+const PADRAO = { tema: "auto", mudo: [], fav: ["agenda", "tasks", "finance"], home: ["conduz", "atencao", "agenda", "tarefas", "financas", "objetivos", "noticias", "descobertas", "habitos", "equilibrio", "recomendacoes"], oculto: [], auto: { recorrencia: 1, lancamento: 1, objetivo: 1, viagem: 1, documento: 1, reposicao: 1 }, ia: { nome: "PLENA IA", modulos: [] }, horas: ["07:30", "13:00", "20:30"], extras: EXTRAS, adia: {}, ini: 0 };
 const erro = e => { const m = String(e?.message || e || ""); return /fetch|network|load failed/i.test(m) ? "Sem conexão. Nada foi alterado." : /Invalid login/i.test(m) ? "E-mail ou senha não conferem." : /not confirmed/i.test(m) ? "Confirme o e-mail pelo link que enviamos e entre de novo." : /Database error saving|cadastro_fechado/i.test(m) ? "Esta plataforma é individual e já tem uma conta. Entre com ela." : /at least|weak|password/i.test(m) ? "Use uma senha com pelo menos 8 caracteres." : /rate limit|security purposes/i.test(m) ? "Muitas tentativas. Espere alguns minutos." : /exceeded the maximum/i.test(m) ? "O arquivo passa do limite de 25 MB." : "Não foi possível concluir. Tente de novo."; };
 const ck = async p => { const { data, error } = await p; if (error) throw error; return data; };
 async function carregar() {
@@ -123,7 +124,31 @@ const falta = () => { const f = feitoHoje(), n = k => D.cuidados.filter(c => c.a
 const roda = () => { const f = feitoHoje(); return `<div class="whole"><svg viewBox="0 0 400 400" role="group" aria-label="As sete partes do dia">${ORDER.map(k => { const c = CEL[k], on = f.has(k), cor = on ? "var(--ouro)" : "color-mix(in srgb,var(--azul) 12%,var(--sup))"; return `<g class="pc" data-a="parte" data-k="${k}" role="button" tabindex="0" aria-label="${AREAS[k].n}, ${on ? "feito hoje" : "ainda não"}"><path d="${c.d}" style="fill:${cor}"/><text x="${c.x}" y="${c.y + 6}" fill="${on ? "#16233C" : "var(--ink)"}">${AREAS[k].n}</text></g>`; }).join("")}</svg></div>`; };
 function sorteia() { let b = guarda.get("baralho", []); if (!b.length) { b = PHRASES.map((_, i) => i); for (let i = b.length - 1; i; i--) { const j = Math.random() * (i + 1) | 0; [b[i], b[j]] = [b[j], b[i]]; } } frase = (PHRASES[b.pop()] || PHRASES[0])[1]; guarda.set("baralho", b); }
 
+/* condução: um próximo passo por vez */
+let cFoco = null;
+const passos = () => conducao(D, iso(), P.adia, P.mudo);
+const LAR = { paguei: 1, recebi: 1, concluir: 1, passo: 1, comecar: 1, cobrar: 1, confirmado: 1, abrir: 1 };
+function cartaoConduz() {
+  const l = passos(), i = Math.max(0, l.findIndex(x => x.id === cFoco)), x = l[i]; if (!x) return card("Próximo passo", `<p>Nada pede uma decisão sua agora.</p><div class="bs np"><button class="btn alt" data-a="rapido">${ic("mais")}Cadastrar algo novo</button></div>`, "", "larga conduz");
+  const val = x.k === "conta" || x.k === "receber" ? ` ${brl(x.r.valor)}.` : "", b = x.acoes.filter(a => a !== "escreve" && a !== "data"), bt = (a, j) => `<button class="btn${j === 0 && LAR[a] ? "" : " alt"}" data-a="cz" data-k="${a}" data-id="${esc(x.id)}">${ROT[a]}</button>`;
+  const campo = x.acoes.includes("data") ? `<form data-f="cz" data-id="${esc(x.id)}" class="czf"><label>Data<input type="date" name="v" required min="${iso()}"></label><button class="btn">Salvar</button></form>` : !x.acoes.includes("escreve") ? "" : `<form data-f="cz" data-id="${esc(x.id)}" class="czf">${x.k === "saldo" ? '<label>Banco ou conta<input name="n" required maxlength="80" placeholder="Nome do banco"></label>' : ""}<label>${x.k === "objetivo" ? "Próximo passo" : "Valor em reais"}<input name="v" required maxlength="200" ${x.k === "objetivo" ? 'placeholder="Uma ação pequena, para esta semana"' : 'inputmode="decimal" placeholder="0,00"'}></label><button class="btn">Salvar</button></form>`;
+  const resto = l.filter(y => y !== x);
+  return card("Próximo passo", `<p class="czt">${esc(x.titulo)}</p><p class="soft">${esc(x.porque)}${val}</p>${campo}<div class="bs np">${b.map(bt).join("")}</div>` + (resto.length ? `<h3 style="margin-top:18px">Depois</h3>` + resto.slice(0, 3).map(y => `<button class="row" data-a="czfoco" data-id="${esc(y.id)}"><span class="mk">${ic(y.m)}</span><span class="g"><b>${esc(y.titulo)}</b><span class="sm soft">${esc(y.porque)}</span></span></button>`).join("") : ""), resto.length ? `<span class="soft sm">${l.length} no total</span>` : "", "larga conduz");
+}
+const adiar = async (id, n) => { P.adia = Object.fromEntries(Object.entries(P.adia || {}).filter(([, d]) => d > iso())); P.adia[id] = soma(iso(), n); await prefs(); };
+const reais = v => { const n = +String(v).replace(/[R$\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); if (!isFinite(n)) throw new Aviso("Escreva só o valor, como 250,00."); return Math.round(n * 100) / 100; };
+const zap = t => { const a = document.createElement("a"); a.href = "https://wa.me/?text=" + encodeURIComponent(t); a.target = "_blank"; a.rel = "noopener"; a.click(); };
+const segue = async t => { cFoco = null; render(); sincronizar(); const n = passos()[0]; toast(t + (n ? ` Próximo: ${n.titulo}` : " Nada mais pede decisão agora.")); };
+function dividir(t) {
+  const l = D.subtarefas.filter(s => s.tarefa_id === t.id && !s.feita);
+  folha("Dividir em passos", `<p><b>${esc(t.titulo)}</b></p><p class="soft" style="margin-bottom:12px">${l.length ? "Acrescente os passos que faltam." : "Escreva ações pequenas, na ordem. A PLENA mostra uma por vez."}</p><form data-f="passos" data-id="${t.id}">${[1, 2, 3, 4, 5].map(i => `<label>Passo ${i}<input name="p${i}" maxlength="200" ${i === 1 ? "required" : ""}></label>`).join("")}<button class="btn">Salvar passos</button></form>${iaOn ? `<button class="btn alt w" style="margin-top:10px" data-a="czia" data-id="${t.id}">Sugerir passos com a IA</button><p class="sm soft" style="margin-top:6px">Só o título e a descrição desta tarefa vão ao Google.</p>` : ""}`);
+}
+const travou = t => folha("O que travou?", `<p style="margin-bottom:14px"><b>${esc(t.titulo)}</b></p><div class="col">${[["dividir", "É grande demais", "Divida em passos pequenos"], ["remarcar", "Faltou tempo", "Escolha uma data possível"], ["espera", "Dependo de alguém", "Lembro você de cobrar em 3 dias"], ["cancela", "Não faz mais sentido", "Sai da lista, sem culpa"]].map(([k, a, b]) => `<button class="row" data-a="cztrava" data-k="${k}" data-id="${t.id}"><span class="g"><b>${a}</b><span class="sm soft">${b}</span></span></button>`).join("")}</div>`);
+const remarca = async (id, d) => { await salvar("tarefas", { vencimento: d }, id); const n = dia(d) - dia(iso()); if (n > 0) await adiar("t" + id, Math.max(1, n - 2)); };
+const remarcar = t => { const h = iso(), w = new Date(h + "T12:00Z").getUTCDay(); folha("Remarcar", `<p style="margin-bottom:14px"><b>${esc(t.titulo)}</b></p><div class="bs">${[["Amanhã", 1], ["Segunda-feira", (8 - w) % 7 || 7], ["Daqui a 15 dias", 15]].map(([n, d]) => `<button class="btn alt" data-a="czdata" data-id="${t.id}" data-k="${soma(h, d)}">${n}</button>`).join("")}</div><form data-f="czremarca" data-id="${t.id}" style="margin-top:14px"><label>Outra data<input type="date" name="v" required min="${h}"></label><button class="btn">Remarcar</button></form>`); };
+
 const BLOCOS = {
+  conduz: ["Próximo passo", cartaoConduz],
   atencao: ["Central de atenção", () => { const a = alertas(); return card("Exige sua atenção", a.length ? a.slice(0, 5).map(alerta).join("") : vazio("Nada vencido nem próximo do fim. Os avisos aparecem aqui conforme você cadastra datas."), a.length > 5 ? lk(`Ver todos (${a.length})`, "avisos") : "", "larga"); }],
   agenda: ["Agenda do dia", () => { const h = L.noDia(D, iso()), pr = []; for (let i = 1; i < 8 && pr.length < 3; i++) for (const x of L.noDia(D, soma(iso(), i))) if (!x.fim && pr.length < 3) pr.push({ ...x, d: soma(iso(), i) }); const li = (x, q) => `<button class="row" data-a="abrir" data-t="${x.t}" data-id="${x.r.id}"><span class="g"><b>${esc(x.titulo)}</b><span class="sm soft">${q}${x.fim ? ", encerrado" : ""}</span></span></button>`; return card("Hoje", doGoogle(iso()).map(linhaG).join("") + (h.length || pr.length ? h.map(x => li(x, x.hora ? x.hora.slice(0, 5) : mod(x.m).pt)).join("") + (h.length ? "" : vazio("Dia livre.")) + (pr.length ? `<h3 style="margin-top:14px">A seguir</h3>` + pr.map(x => li(x, dCurta(x.d) + (x.hora ? ", " + x.hora.slice(0, 5) : ""))).join("") : "") : doGoogle(iso()).length ? "" : vazio("Nenhum compromisso hoje nem nos próximos sete dias.")), lk("Abrir agenda", "agenda")); }],
   tarefas: ["Tarefas", () => { const ab = D.tarefas.filter(t => !encerrado("tarefas", t)), P_ = ["Urgente", "Alta", "Média", "Baixa"], pr = [...ab].sort((a, b) => (a.vencimento || "9").localeCompare(b.vencimento || "9") || P_.indexOf(a.prioridade) - P_.indexOf(b.prioridade)); return card("Prioridades", ab.length ? pr.slice(0, 5).map(r => linha("tarefas", r)).join("") + `<p class="sm soft" style="margin-top:8px">${ab.length} em aberto, ${D.tarefas.filter(t => t.status === "Concluída").length} concluídas, ${D.projetos.filter(p => !p.status || p.status === "Ativo").length} projetos ativos.</p>` : vazio("Nenhuma tarefa em aberto."), lk("Ver tarefas", "tasks")); }],
@@ -283,6 +308,19 @@ const F = {
   async autores(v) { let n = 0; for (const [id, a] of Object.entries(v)) if (a.trim()) { await salvar("livros", { autor: a.trim() }, id, true); n++; } sheet.close(); render(); toast(n ? `Autoria salva em ${n} ${n === 1 ? "livro" : "livros"}.` : "Nada mudou."); },
   async google(v) { const url = v.url.trim(); try { await ponte({ acao: "google", url, token: guarda.get("gtoken", "") }); } catch { throw new Aviso("O Google não respondeu. Confira se o endereço termina em /exec e se o acesso está como Qualquer pessoa."); } guarda.set("gtoken", null); sheet.close(); toast("Google ligado."); await buscaPontes(); render(); },
   async hook(v) { try { await ponte({ acao: "webhook", url: v.url.trim() }); } catch { throw new Aviso("Use um endereço público que comece com https."); } pt.webhook = true; sheet.close(); render(); toast("Endereço salvo."); },
+  async cz(v, f) {
+    const x = passos().find(y => y.id === f.dataset.id); if (!x) return render();
+    if (x.k === "prazo") await salvar("tarefas", { vencimento: v.v }, x.r.id);
+    else if (x.k === "objetivo") await salvar("tarefas", { titulo: v.v.trim(), vencimento: soma(iso(), 3), status: "Não iniciada", prioridade: "Média", objetivo_id: x.r.id });
+    else if (x.k === "saldo") await salvar("contas", { nome: v.n.trim(), tipo: "Conta bancária", saldo: reais(v.v), saldo_em: iso() });
+    else if (x.k === "parcela") { const n = reais(v.v); if (n < 0) throw new Aviso("A parcela não pode ser negativa."); await salvar("dividas", { parcela: n }, x.r.id); }
+    await segue(x.k === "objetivo" ? "Tarefa criada para daqui a 3 dias." : "Salvo.");
+  },
+  async passos(v, f) {
+    const id = f.dataset.id, l = Object.values(v).map(x => x.trim()).filter(Boolean), t = D.tarefas.find(x => x.id === id); for (const x of l) await salvar("subtarefas", { titulo: x, tarefa_id: id, feita: false }, null, true);
+    await salvar("tarefas", { status: "Em andamento", ...(t.vencimento && t.vencimento < iso() ? { vencimento: soma(iso(), Math.min(7, l.length)) } : {}) }, id); sheet.close(); await segue(`${l.length} ${l.length === 1 ? "passo criado" : "passos criados"}.`);
+  },
+  async czremarca(v, f) { await remarca(f.dataset.id, v.v); sheet.close(); await segue(`Remarcada para ${dBR(v.v)}.`); },
   async csv(v, f, s) { s?.value === "imp" ? importa(v.t) : s?.value === "xls" ? excel([v.t]) : exporta(v.t); }
 };
 async function conversa(t) {
@@ -366,7 +404,7 @@ function estante() {
 /* ---------- notificações ---------- */
 const API = URL_ + "/functions/v1/avisos", disp = () => { let d = guarda.get("disp", null); if (!d) guarda.set("disp", d = { id: crypto.randomUUID(), token: crypto.randomUUID() + crypto.randomUUID() }); return d; };
 async function avisos(action, b = {}) { const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...disp(), ...b }) }); if (!r.ok) throw new Error("push " + r.status); return r.json(); }
-let sT; function sincronizar(ja) { clearTimeout(sT); const f = async () => { try { const n = alertas().filter(a => a.nivel !== "aviso").length; n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {} if (!guarda.get("push", null)) return; const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (!sub) { guarda.set("push", null); return; } const h = iso(), dl = []; for (let i = -10; i <= 40; i++) for (const x of L.noDia(D, soma(h, i))) if (!x.fim && !P.mudo.includes(x.m) && (i >= 0 || ["tarefas", "contas_pagar"].includes(x.t))) dl.push({ id: x.r.id, title: x.titulo, due: soma(h, i), time: x.hora ? x.hora.slice(0, 5) : "" }); await avisos("sync", { sub: sub.toJSON(), name: nome.split(" ")[0], tz: Intl.DateTimeFormat().resolvedOptions().timeZone, times: P.horas, day: { date: h, n: feitoHoje().size, area: falta() || "" }, extras: { ...P.extras, livros: livrosDica().slice(0, 80) }, deadlines: dl.slice(0, 100) }); }; if (ja) return f(); sT = setTimeout(() => f().catch(() => {}), 1500); }
+let sT; function sincronizar(ja) { clearTimeout(sT); const f = async () => { try { const n = alertas().filter(a => a.nivel !== "aviso").length; n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {} if (!guarda.get("push", null)) return; const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (!sub) { guarda.set("push", null); return; } const h = iso(), dl = []; for (let i = -10; i <= 40; i++) for (const x of L.noDia(D, soma(h, i))) if (!x.fim && !P.mudo.includes(x.m) && (i >= 0 || ["tarefas", "contas_pagar"].includes(x.t))) dl.push({ id: x.r.id, k: x.t === "tarefas" ? "t" : "", title: x.titulo, due: soma(h, i), time: x.hora ? x.hora.slice(0, 5) : "" }); await avisos("sync", { sub: sub.toJSON(), name: nome.split(" ")[0], tz: Intl.DateTimeFormat().resolvedOptions().timeZone, times: P.horas, day: { date: h, n: feitoHoje().size, area: falta() || "", passos: passos().filter(x => !x.q && x.k !== "prazo").slice(0, 3).map(x => x.titulo) }, extras: { ...P.extras, livros: livrosDica().slice(0, 80) }, deadlines: dl.slice(0, 100) }); }; if (ja) return f(); sT = setTimeout(() => f().catch(() => {}), 1500); }
 
 /* ---------- Google pela conta da pessoa ---------- */
 const SCRIPT = tk => `// PLENA: leitura da Agenda e do Gmail e cópia de segurança no Drive.
@@ -396,6 +434,31 @@ function autorizar() { CalendarApp.getDefaultCalendar(); GmailApp.getInboxUnread
 
 /* ---------- toques ---------- */
 const A = {
+  czfoco(d) { cFoco = d.id; render(); $(".conduz")?.scrollIntoView({ block: "start" }); },
+  async cz(d) {
+    const x = passos().find(y => y.id === d.id); if (!x) return render(); const k = d.k, r = x.r;
+    if (k === "amanha" || k === "tres" || k === "semana") { await adiar(x.id, { amanha: 1, tres: 3, semana: 7 }[k]); return segue(k === "amanha" ? "Volto com isso amanhã." : k === "tres" ? "Pergunto de novo em 3 dias." : "Pergunto na semana que vem."); }
+    if (k === "dividir") return dividir(r); if (k === "travou") return travou(r); if (k === "abrir") return ficha(x.t, D[x.t].find(y => y.id === r.id));
+    if (k === "cobrar") { zap(`Oi! Tudo bem? Passando para saber como está: ${r.titulo}.${r.vencimento ? ` Meu prazo é ${dBR(r.vencimento)}.` : ""} Consegue me dar um retorno?`); await adiar(x.id, 2); return segue("Mensagem pronta. Pergunto de novo em 2 dias."); }
+    if (k === "pedir") { const q = L.ocorre(r, iso()) ? "hoje" : L.ocorre(r, soma(iso(), 1)) ? "amanhã" : "depois de amanhã"; zap(`Oi! Tudo bem? Podemos confirmar "${r.titulo}" para ${q}${r.hora ? ` às ${r.hora.slice(0, 5)}` : ""}${r.local ? `, em ${r.local}` : ""}?`); await adiar(x.id, 1); return segue("Mensagem pronta."); }
+    if (k === "paguei" || k === "recebi") { await salvar("contas_pagar", { status: "Paga" }, r.id); return segue(k === "paguei" ? "Pagamento registrado." : "Entrada registrada."); }
+    if (k === "comecar") { await salvar("tarefas", { status: "Em andamento" }, r.id); return segue("Começou."); }
+    if (k === "chegou") { await salvar("tarefas", { status: "Em andamento" }, r.id); return segue("Ótimo, a tarefa voltou para você."); }
+    if (k === "concluir") { await salvar("tarefas", { status: "Concluída", concluida_em: iso() }, r.id); return segue("Concluída."); }
+    if (k === "cancela") { await salvar("tarefas", { status: "Cancelada" }, r.id); return segue("Tirei da lista."); }
+    if (k === "confirmado") { await salvar("eventos", { confirmado: true }, r.id); return segue("Confirmado."); }
+    if (k === "passo") { await salvar("subtarefas", { feita: true }, x.s.id); return segue("Passo feito."); }
+  },
+  async cztrava(d) {
+    const t = D.tarefas.find(x => x.id === d.id); if (d.k === "dividir") return dividir(t); if (d.k === "remarcar") return remarcar(t);
+    await salvar("tarefas", { status: d.k === "espera" ? "Aguardando" : "Cancelada" }, t.id); if (d.k === "espera") await adiar("t" + t.id, 3); sheet.close(); await segue(d.k === "espera" ? "Lembro você de cobrar em 3 dias." : "Tirei da lista.");
+  },
+  async czdata(d) { await remarca(d.id, d.k); sheet.close(); await segue(`Remarcada para ${dBR(d.k)}.`); },
+  async czia(d, b) {
+    const t = D.tarefas.find(x => x.id === d.id), f = $("form[data-f=passos]"); b.disabled = true; b.textContent = "Pensando nos passos…";
+    try { const l = (await Promise.race([ck(sb.functions.invoke("ia", { body: { passos: { titulo: t.titulo, descricao: t.descricao || "" } } })), new Promise((_, x) => setTimeout(x, 30000, new Error("tempo")))])).passos || []; if (!l.length) throw 0; if (f.isConnected) l.forEach((x, i) => { const c = f["p" + (i + 1)]; if (c && !c.value) c.value = x; }); b.textContent = "Sugestões prontas. Ajuste antes de salvar."; }
+    catch { b.disabled = false; b.textContent = "A IA não respondeu. Tentar de novo"; }
+  },
   autores: completaAutores, autor(d, b) { const f = b.closest("form"), i = f.querySelector("[name=autor]"); i.value = d.k; i.dataset.auto = ""; f.querySelector(".aut").innerHTML = ""; },
   estante, ofx: () => ofx(), noticiasja: () => { N = null; render(); return buscaNoticias(1); }, dica(d) { ir("intelligence"); return conversa(`Tenho o livro "${d.k}". Dê uma ideia prática desse livro para eu aplicar hoje. Se não conhecer bem a obra, diga.`); },
   fotolivros: () => pegaArquivos("image/*", true, async a => {
