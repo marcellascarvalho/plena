@@ -49,7 +49,7 @@ const HM = /^([01]\d|2[0-3]):[0-5]\d$/, DT = /^\d{4}-\d\d-\d\d$/, ID = /^[0-9a-f
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: H });
   if (req.method !== "POST") return res({ error: "metodo" }, 405);
-  const raw = await req.text(); if (raw.length > 60000) return res({ error: "grande" }, 413);
+  const raw = await req.text(); if (raw.length > 120000) return res({ error: "grande" }, 413);
   let b: any; try { b = JSON.parse(raw); } catch { return res({ error: "json" }, 400); }
   try {
     if (b.action === "key") return res({ key: (await vapid()).publicKey });
@@ -75,7 +75,8 @@ Deno.serve(async req => {
       try { new Intl.DateTimeFormat("en", { timeZone: b.tz }); } catch { return res({ error: "fuso" }, 400); }
       if (!dev) { const { count } = await db.from("devices").select("id", { count: "exact", head: true }); if ((count ?? 0) >= 25) return res({ error: "limite" }, 403); }
       const deadlines = (Array.isArray(b.deadlines) ? b.deadlines : []).slice(0, 100).filter((d: any) => DT.test(d?.due)).map((d: any) => ({ id: str(d.id, 40), title: str(d.title, 120), due: d.due, time: HM.test(d.time) ? d.time : "", k: d.k === "t" ? "t" : "" }));
-      const { error } = await db.from("devices").upsert({ id: b.id, token_hash: hash, sub: { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } }, name: str(b.name, 30), tz: str(b.tz, 60), times: b.times, day: { date: str(b.day?.date, 10), n: Math.min(7, Math.max(0, +b.day?.n || 0)), area: str(b.day?.area, 12), passos: (Array.isArray(b.day?.passos) ? b.day.passos : []).slice(0, 3).map((x: unknown) => str(x, 120)).filter(Boolean) }, extras: extras(b.extras), deadlines, updated_at: new Date().toISOString() });
+      const agenda = (Array.isArray(b.agenda) ? b.agenda : []).slice(0, 120).filter((a: any) => DT.test(a?.d) && HM.test(a?.h)).map((a: any) => ({ id: str(a.id, 20), d: a.d, h: a.h, t: str(a.t, 80), b: str(a.b, 700), u: /^[a-z]{1,20}$/.test(a.u) ? a.u : "home" }));
+      const { error } = await db.from("devices").upsert({ id: b.id, token_hash: hash, sub: { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } }, name: str(b.name, 30), tz: str(b.tz, 60), times: b.times, day: { date: str(b.day?.date, 10), n: Math.min(7, Math.max(0, +b.day?.n || 0)), area: str(b.day?.area, 12), passos: (Array.isArray(b.day?.passos) ? b.day.passos : []).slice(0, 3).map((x: unknown) => str(x, 120)).filter(Boolean) }, extras: extras(b.extras), deadlines, ...(Array.isArray(b.agenda) ? { agenda } : {}), updated_at: new Date().toISOString() });
       if (error) throw error; return res({ ok: 1 });
     }
     return res({ error: "acao" }, 400);

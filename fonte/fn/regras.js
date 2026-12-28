@@ -35,6 +35,7 @@ export function due(dev, now) {
   }
   if (x.noticias?.on && at(mins(x.noticias.hora))) out.push({ key: date + "#not", title: "Notícias de hoje", noticias: x.noticias, body: "", url: "./#noticias" });
   if (x.curiosidade?.on && at(mins(x.curiosidade.hora))) out.push({ key: date + "#cur", title: "Curiosidade do dia", body: CURIOSIDADES[t % CURIOSIDADES.length], url: "./#home" });
+  for (const a of dev.agenda || []) if (a.d === date && at(mins(a.h))) out.push({ key: `${date}#ag${a.id}`, title: a.t, body: a.b, url: "./#" + a.u });
   for (const d of D) {
     const n = dayNo(d.due) - t;
     if (n === 1 && at(18 * 60)) out.push({ key: `${d.id}#v${d.due}`, title: "Vence amanhã", body: d.title + (d.time ? `, às ${d.time}` : "") });

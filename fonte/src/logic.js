@@ -8,7 +8,7 @@ export const somaMes = (s, n) => { const [y, m, d] = s.split("-").map(Number), u
 export const proxima = (s, r) => r === "Semanal" ? soma(s, 7) : r === "Mensal" ? somaMes(s, 1) : r === "Anual" ? somaMes(s, 12) : null;
 export const brl = v => (+v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-export const titulo = (D, t, r) => { const e = ENT[t], f = e.f.find(x => x.k === e.titulo), v = r?.[e.titulo]; return f.t === "ref" ? titulo(D, f.o, D[f.o].find(x => x.id === v)) : v || "Sem título"; };
+export const titulo = (D, t, r) => { const e = ENT[t], f = e.f.find(x => x.k === e.titulo), v = r?.[e.titulo]; return f.t === "ref" ? titulo(D, f.o, D[f.o].find(x => x.id === v)) : v ? (f.t === "date" ? v.split("-").reverse().join("/") : v) : "Sem título"; };
 export const encerrado = (t, r) => { const d = ENT[t].done; return !!d && d[1].includes(r[d[0]]); };
 export const ocorre = (e, d) => { if (d < e.data) return false; if (d === e.data) return true; const n = dia(d) - dia(e.data); return e.recorrencia === "Semanal" ? n % 7 === 0 : e.recorrencia === "Mensal" ? somaMes(e.data, (+d.slice(0, 4) - +e.data.slice(0, 4)) * 12 + +d.slice(5, 7) - +e.data.slice(5, 7)) === d : e.recorrencia === "Anual" ? d.slice(5) === e.data.slice(5) : false; };
 const SEM_PASSADO = new Set(["eventos", "encontros", "consultas", "medicamentos", "viagens", "inventario", "alugueis"]);
