@@ -1,0 +1,43 @@
+import { PHRASES, AREAS } from "./content.js";
+import { ALARMES, CURIOSIDADES, horarios, dicaLeitura } from "./extras.js";
+const mins = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
+const dayNo = s => { const [y, m, d] = s.split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+export function local(now, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
+}
+const W = 20; // minutos de tolerância depois da hora marcada
+/** Avisos que devem sair agora para um aparelho: [{key,title,body}] */
+export function due(dev, now) {
+  const { date, min } = local(now, dev.tz), t = dayNo(date), at = m => min >= m && min < m + W, out = [];
+  const D = dev.deadlines, vence = D.filter(d => d.due === date), late = D.filter(d => d.due < date);
+  const day = dev.day?.date === date ? dev.day : { n: 0, area: "" };
+  const ph = i => PHRASES[(t * 3 + i) % PHRASES.length][1];
+  const dica = dev.extras?.leitura?.on ? dicaLeitura(dev.extras.livros || [], t) : null;
+  const pl = (n, a, b) => n === 1 ? a : b;
+  if (at(mins(dev.times[0]))) {
+    const x = [ph(0)];
+    if (vence.length) x.push(`Vence hoje: ${vence[0].title}${vence.length > 1 ? ` e mais ${vence.length - 1}` : ""}.`);
+    if (late.length) x.push(`${late.length} ${pl(late.length, "prazo atrasado", "prazos atrasados")}. Resolva ou remarque.`);
+    out.push({ key: date + "#0", title: `Bom dia${dev.name ? ", " + dev.name : ""}`, body: x.join("\n") });
+  }
+  if (at(mins(dev.times[1]))) {
+    const keys = Object.keys(AREAS), k = AREAS[day.area] ? day.area : keys[t % 7], a = AREAS[k];
+    out.push(day.n >= 7 ? { key: date + "#1", title: "Sete de sete", body: ph(1) } : { key: date + "#1", title: `Sua parte de agora: ${a.n}`, body: `${a.acts[t % a.acts.length]}.\n${ph(1)}` });
+  }
+  if (at(mins(dev.times[2]))) out.push({ key: date + "#2", title: day.n >= 7 ? "Você cuidou de tudo hoje" : day.n ? `${day.n} de 7 partes cuidadas hoje` : "O dia ainda não acabou", body: (day.n ? "" : "Escolha uma parte da sua vida e faça uma coisa pequena.\n") + ph(2) + (dica ? "\nLeitura: " + dica.texto : "") });
+  const x = dev.extras || {}, util = ![0, 6].includes(new Date(date + "T12:00Z").getUTCDay());
+  if (dev.extras && x.pausa !== date) {
+    const toca = []; for (const k in ALARMES) if (!x[k]?.uteis || util) { const h = horarios(x[k]).find(h => min >= h && min < h + 10); if (h != null) toca.push([k, h]); }
+    if (toca.length) out.push({ key: `${date}#al${toca.map(([k, h]) => k + h).join("")}`, title: toca.map(([k], i) => i ? ALARMES[k][0].toLowerCase() : ALARMES[k][0]).join(" e "), body: toca.map(([k, h]) => ALARMES[k][1][(t + Math.floor(h / 60)) % ALARMES[k][1].length]).join("\n"), url: "./#home" });
+  }
+  if (x.noticias?.on && at(mins(x.noticias.hora))) out.push({ key: date + "#not", title: "Notícias de hoje", noticias: x.noticias, body: "", url: "./#noticias" });
+  if (x.curiosidade?.on && at(mins(x.curiosidade.hora))) out.push({ key: date + "#cur", title: "Curiosidade do dia", body: CURIOSIDADES[t % CURIOSIDADES.length], url: "./#home" });
+  for (const d of D) {
+    const n = dayNo(d.due) - t;
+    if (n === 1 && at(18 * 60)) out.push({ key: `${d.id}#v${d.due}`, title: "Vence amanhã", body: d.title + (d.time ? `, às ${d.time}` : "") });
+    if (n === 0 && !d.time && at(9 * 60)) out.push({ key: `${d.id}#d${d.due}`, title: "Vence hoje", body: d.title });
+    if (n === 0 && d.time && at(Math.max(0, mins(d.time) - 60))) out.push({ key: `${d.id}#h${d.due}${d.time}`, title: `Prazo às ${d.time}`, body: d.title });
+  }
+  return out;
+}
