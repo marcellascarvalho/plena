@@ -157,7 +157,7 @@ export function autorias(titulo, docs) {
   const alvo = tit(titulo), g = []; if (!alvo) return [];
   for (const d of docs || []) {
     if (tit(d.title || "") !== alvo || !d.author_name?.length) continue;
-    const nomes = d.author_name.filter((n, i, l) => l.findIndex(x => pes(x).join() === pes(n).join()) === i).slice(0, 3), k = pes(nomes[0]), ed = +d.edition_count || 1;
+    const nomes = d.author_name.map(n => /^(various|various authors|v[aá]rios|varios autores|anthology)$/i.test(n.trim()) ? "Vários autores" : n).filter((n, i, l) => l.findIndex(x => pes(x).join() === pes(n).join()) === i).slice(0, 3), k = pes(nomes[0]), ed = +d.edition_count || 1;
     const j = g.find(x => { const c = pes(x.nomes[0]), [a, b] = c.length < k.length ? [c, k] : [k, c]; return a[0] === b[0] && a.every(p => b.includes(p)); });
     if (j) { j.ed += ed; if (d.first_publish_year) j.ano = Math.min(j.ano || 9999, d.first_publish_year); j.v.push([nomes, ed]); } else g.push({ nomes, v: [[nomes, ed]], ed, ano: d.first_publish_year || null });
   }
