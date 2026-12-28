@@ -35,7 +35,7 @@ Deno.serve(async req => {
       if (b.remover) { await grava({ google_url: null, google_token: null }); return res({ ok: 1 }); }
       const url = b.url ?? p?.google_url, token = b.url ? b.token : p?.google_token; if (!url) return res({ error: "sem google" }, 404);
       if (!GOOGLE.test(url) || typeof token !== "string" || token.length < 30 || token.length > 100) return res({ error: "endereco" }, 400);
-      const op = b.url ? "teste" : ["eventos", "emails", "salvar"].includes(b.op) ? b.op : "teste";
+      const op = b.url ? "teste" : ["eventos", "emails", "salvar", "vagas"].includes(b.op) ? b.op : "teste";
       const r = await fetch(url, { method: "POST", body: JSON.stringify({ token, op, ...(op === "salvar" ? { nome: String(b.nome).slice(0, 80), conteudo: String(b.conteudo).slice(0, 5e6) } : {}) }), signal: AbortSignal.timeout(30000) });
       let j: any = null; try { j = JSON.parse(await r.text()); } catch {} if (!r.ok || !j || j.erro) return res({ error: "google" }, 502);
       if (b.url) await grava({ google_url: url, google_token: token }); return res(j);
