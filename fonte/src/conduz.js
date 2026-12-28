@@ -1,4 +1,5 @@
 // Condução: escolhe um próximo passo por vez, sempre com o motivo. Só sugere; quem decide é a pessoa.
+import { pagamento } from "./banco.js";
 import { atencao, dia, soma, encerrado, noDia } from "./logic.js";
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, PRI = { Urgente: 0, Alta: 1, "Média": 2, Baixa: 3 };
 const em = n => n === 0 ? "hoje" : n === 1 ? "amanhã" : `em ${n} dias`;
@@ -8,6 +9,7 @@ export function conducao(D, hoje, adia = {}, mudo = []) {
   const add = (k, id, peso, tit, porque, acoes, x = {}) => out.push({ k, id, peso, titulo: tit, porque, acoes, ...x });
   for (const c of D.contas_pagar) {
     if (c.status === "Paga") continue; const d = n(c.vencimento), rec = c.tipo === "Receber", x = { t: "contas_pagar", r: c, m: "finance" };
+    const pg = pagamento(D, c); if (pg) { add(rec ? "receber" : "conta", "c" + c.id, 1.5, rec ? `"${c.descricao}" já caiu?` : `${c.descricao} já foi paga?`, `No banco, ${rec ? "entrou" : "saiu"} o mesmo valor em ${pg.data.slice(8)}/${pg.data.slice(5, 7)}.`, [rec ? "recebi" : "paguei", "amanha"], x); continue; }
     if (rec ? d <= 0 : d <= 3) add(rec ? "receber" : "conta", "c" + c.id, d < 0 ? (rec ? 3 : 0) : d === 0 ? 1 : 4 + d / 10, rec ? `Já recebeu "${c.descricao}"?` : `Pagar ${c.descricao}`, rec ? (d < 0 ? `Estava previsto para ${pl(-d, "dia", "dias")} atrás.` : "Previsto para hoje.") : d < 0 ? `Venceu há ${pl(-d, "dia", "dias")}. Quanto antes, menor a multa.` : `Vence ${em(d)}.`, rec ? ["recebi", "amanha"] : ["paguei", "amanha"], x);
   }
   for (const t of D.tarefas) {
