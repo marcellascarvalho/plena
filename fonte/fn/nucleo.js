@@ -35,6 +35,7 @@ export function pedido(alvo, ENT) {
 }
 export function interpreta(alvo, txt, ENT) {
   let j; try { j = JSON.parse(String(txt).replace(/^[^{[]*/, "").replace(/[^}\]]*$/, "")); } catch { return { erro: "leitura" }; }
+  if (alvo === "autor") return { opcoes: (Array.isArray(j.opcoes) ? j.opcoes : []).map(o => ({ autor: String(o?.autor || "").trim().slice(0, 200), ano: +o?.ano || null })).filter(o => o.autor).slice(0, 3) };
   if (alvo === "livros_foto") { const v = new Set(); return { livros: (Array.isArray(j) ? j : j.livros || []).map(l => ({ titulo: String(l?.titulo || "").trim().slice(0, 200), autor: String(l?.autor || "").trim().slice(0, 120), certeza: ["alta", "media", "baixa"].includes(l?.certeza) ? l.certeza : "media" })).filter(l => l.titulo && !v.has(l.titulo.toLowerCase()) && v.add(l.titulo.toLowerCase())).slice(0, 150), ilegiveis: Math.max(0, +j.ilegiveis || 0) }; }
   const v = {}; for (const f of lidos(ENT, alvo)) { let x = j.campos?.[f.k]; if (x == null || x === "") continue; if (f.t === "date") { x = String(x).slice(0, 10); if (!/^\d{4}-\d\d-\d\d$/.test(x) || isNaN(Date.parse(x))) continue; } else if (f.t === "money" || f.t === "num") { x = +x; if (!isFinite(x)) continue; } else if (f.t === "sel") { if (!f.o.includes(x)) continue; } else x = (Array.isArray(x) ? x.join("\n") : typeof x === "object" ? JSON.stringify(x) : String(x)).slice(0, 8000); v[f.k] = x; }
   return { campos: v };

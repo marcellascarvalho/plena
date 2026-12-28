@@ -151,6 +151,20 @@ export function comando(txt, D, hoje) {
   if (/cozinhar|receita|preparar/.test(s)) { const tem = D.despensa.filter(p => p.quantidade !== 0).map(p => semAcento(p.produto)); const l = D.receitas.map(r => { const ing = (r.ingredientes || "").split("\n").filter(Boolean), ok = ing.filter(i => tem.some(p => semAcento(i).includes(p))).length; return { r, ok, n: ing.length }; }).filter(x => x.ok).sort((a, b) => b.ok / b.n - a.ok / a.n); return { texto: l.length ? "Receitas suas que combinam com a despensa:" : "Não encontrei combinação entre suas receitas e a despensa. Cadastre os dois para eu cruzar.", itens: l.slice(0, 5).map(x => ({ t: "receitas", id: x.r.id, titulo: x.r.nome, texto: `${x.ok} de ${x.n} ingredientes em casa` })) }; }
   return null;
 }
+/** Reúne os resultados da Open Library por autoria, só de títulos iguais, com os mais editados primeiro */
+const tit = s => semAcento(s).replace(/\s*[:(\[].*$/, "").replace(/[^a-z0-9]+/g, " ").trim(), pes = s => semAcento(s).replace(/[^a-z ]/g, "").split(" ").filter(x => x.length > 2);
+export function autorias(titulo, docs) {
+  const alvo = tit(titulo), g = []; if (!alvo) return [];
+  for (const d of docs || []) {
+    if (tit(d.title || "") !== alvo || !d.author_name?.length) continue;
+    const nomes = d.author_name.filter((n, i, l) => l.findIndex(x => pes(x).join() === pes(n).join()) === i).slice(0, 3), k = pes(nomes[0]), ed = +d.edition_count || 1;
+    const j = g.find(x => { const c = pes(x.nomes[0]), [a, b] = c.length < k.length ? [c, k] : [k, c]; return a[0] === b[0] && a.every(p => b.includes(p)); });
+    if (j) { j.ed += ed; if (d.first_publish_year) j.ano = Math.min(j.ano || 9999, d.first_publish_year); j.v.push([nomes, ed]); } else g.push({ nomes, v: [[nomes, ed]], ed, ano: d.first_publish_year || null });
+  }
+  // entre as grafias da mesma pessoa, fica a mais curta das que são realmente usadas
+  for (const x of g) { const q = {}; for (const [n, e] of x.v) (q[n[0]] ??= [n, 0])[1] += e; const l = Object.values(q), mx = Math.max(...l.map(y => y[1])); x.nomes = l.filter(y => y[1] >= mx * .2).sort((a, b) => a[0][0].length - b[0][0].length)[0][0]; }
+  g.sort((a, b) => b.ed - a.ed); return g.slice(0, 5).map((x, i) => ({ autor: x.nomes.join(", "), ano: x.ano, certo: i === 0 && (g.length === 1 || x.ed >= 3 * g[1].ed) }));
+}
 export function buscar(D, termo) {
   const p = semAcento(termo).split(/\s+/).filter(x => x.length > 2 && !/^(encontre|procure|onde|qual|quais|quero|aquela|aquele|daquela|daquele|sobre|para|com|que|dos|das|meu|minha)$/.test(x)); if (!p.length) return [];
   const out = []; for (const t in ENT) for (const r of D[t]) { const a = semAcento(titulo(D, t, r)), b = semAcento(ENT[t].f.map(f => f.t === "ref" ? "" : f.t === "file" ? (r[f.k] || "").split("/").pop() : r[f.k] ?? "").join(" ") + " " + ENT[t].s); const pts = p.reduce((s, w) => s + (a.includes(w) ? 3 : b.includes(w) ? 1 : 0), 0), hit = p.filter(w => a.includes(w) || b.includes(w)).length; if (hit >= Math.ceil(p.length / 2)) out.push({ t, id: r.id, titulo: titulo(D, t, r), pts: pts + hit }); }
