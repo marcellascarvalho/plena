@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { due } from "./regras.js";
 import { EXTRAS } from "./extras.js";
-import { noticias } from "./noticias.js";
+import { noticias, temasOk } from "./noticias.js";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const H = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type", "Content-Type": "application/json" };
 const res = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: H });
@@ -40,7 +40,7 @@ const HMe = /^([01]\d|2[0-3]):[0-5]\d$/;
 function extras(e: any) {
   if (!e || typeof e !== "object") return {}; const o: any = { pausa: typeof e.pausa === "string" ? e.pausa.slice(0, 10) : "", leitura: { on: e.leitura?.on ? 1 : 0 } }, h = (v: unknown, d: string) => typeof v === "string" && HMe.test(v) ? v : d;
   for (const k of ["agua", "levantar", "alongar"] as const) { const a = e[k] || {}, d = (EXTRAS as any)[k]; o[k] = { on: a.on ? 1 : 0, ini: h(a.ini, d.ini), fim: h(a.fim, d.fim), cada: Math.min(480, Math.max(15, +a.cada || d.cada)), uteis: a.uteis ? 1 : 0 }; }
-  o.noticias = { on: e.noticias?.on ? 1 : 0, hora: h(e.noticias?.hora, "08:00"), cidade: String(e.noticias?.cidade || "").slice(0, 60), estado: String(e.noticias?.estado || "").slice(0, 60) }; o.curiosidade = { on: e.curiosidade?.on ? 1 : 0, hora: h(e.curiosidade?.hora, "16:00") };
+  o.noticias = { on: e.noticias?.on ? 1 : 0, hora: h(e.noticias?.hora, "08:00"), cidade: String(e.noticias?.cidade || "").slice(0, 60), estado: String(e.noticias?.estado || "").slice(0, 60), temas: temasOk(e.noticias?.temas) }; o.curiosidade = { on: e.curiosidade?.on ? 1 : 0, hora: h(e.curiosidade?.hora, "16:00") };
   o.livros = (Array.isArray(e.livros) ? e.livros : []).slice(0, 80).map((l: any) => ({ t: String(l?.t || "").slice(0, 120), a: String(l?.a || "").slice(0, 80), s: String(l?.s || "").slice(0, 20), n: String(l?.n || "").slice(0, 160) })).filter((l: any) => l.t); return o;
 }
 const str = (x: unknown, n: number) => typeof x === "string" ? x.slice(0, n) : "";
@@ -59,7 +59,7 @@ Deno.serve(async req => {
       let n = 0;
       for (const dev of data!) for (const m of due(dev, new Date()) as any[]) {
         const { error: dup } = await db.from("sent").insert({ device_id: dev.id, key: m.key }); if (dup) continue;
-        if (m.noticias) { const g = await noticias(db, m.noticias.cidade, m.noticias.estado); m.body = g.filter((x: any) => x.itens.length).map((x: any) => `${x.n}: ${x.itens[0].t.length > 90 ? x.itens[0].t.slice(0, 87).trimEnd() + "…" : x.itens[0].t}`).join("\n"); if (!m.body) continue; }
+        if (m.noticias) { const T = m.noticias.temas || [], v = Math.floor(Date.now() / 864e5), hj = T.length ? [...new Set([T[v % T.length], T[(v + 1) % T.length]])] : [], g = await noticias(db, m.noticias.cidade, m.noticias.estado, hj); m.body = g.filter((x: any) => x.itens.length).map((x: any) => `${x.n}: ${x.itens[0].t.length > 90 ? x.itens[0].t.slice(0, 87).trimEnd() + "…" : x.itens[0].t}`).join("\n"); if (!m.body) continue; }
         const s = await push(dev, m);
         if (s >= 200 && s < 300) n++; else if (s === 0 || s === 429 || s >= 500) await db.from("sent").delete().eq("device_id", dev.id).eq("key", m.key);
       }

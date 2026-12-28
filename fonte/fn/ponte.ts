@@ -25,7 +25,7 @@ Deno.serve(async req => {
       if (error) throw error; return res({ ok: 1 });
     }
     const { data: { user } } = await db.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer /, "")); if (!user) return res({ error: "entre na conta" }, 401);
-    if (b.acao === "noticias") return res({ grupos: await noticias(db, b.cidade, b.estado) });
+    if (b.acao === "noticias") return res({ grupos: await noticias(db, b.cidade, b.estado, b.temas) });
     const { data: p } = await db.from("pontes").select("*").eq("user_id", user.id).maybeSingle(), grava = async (v: object) => { const { error } = await db.from("pontes").upsert({ user_id: user.id, ...v }); if (error) throw error; };
     if (b.acao === "estado") return res({ google: !!p?.google_url, webhook: !!p?.webhook, saude: !!p?.saude_hash });
     if (b.acao === "saude") { if (b.remover) { await grava({ saude_hash: null }); return res({ ok: 1 }); } const c = crypto.randomUUID() + crypto.randomUUID().slice(0, 12); await grava({ saude_hash: await sha(c) }); return res({ codigo: c }); }
