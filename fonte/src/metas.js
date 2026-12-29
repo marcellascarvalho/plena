@@ -29,6 +29,8 @@ export const METAS = {
   laz1: { a: "lazer", n: "Descansar sem culpa", porque: "Descanso marcado acontece. O que sobra no fim do dia costuma ser só tela.", sinal: "2 horas suas por semana", facil: "Fique 10 minutos sem fazer nada.", dicas: ["Lazer não precisa ensinar nem render.", "Escolha antes o que vai fazer, para não gastar a hora escolhendo.", "Há muita programação gratuita em parques, bibliotecas e centros culturais."], passos: [p("Lembrar do que você gosta", 10, "Liste 10 coisas que lhe dão prazer", "Marque as gratuitas", "Marque há quanto tempo não faz"), p("Reservar 2 horas", 10, "Escolha dia e hora", "Ponha na agenda", "Avise em casa"), p("Fazer um passeio sem gastar", 90, "Escolha um parque, uma exposição ou um bairro", "Vá sem horário apertado", "Guarde uma foto em Memória"), p("Ter uma noite sem tela", 60, "Combine a noite com você", "Escolha: jogo, música, leitura, conversa", "Compare o descanso com o das outras noites")] },
   din1: { a: "dinheiro", n: "Saber para onde o dinheiro vai", porque: "Olhar com frequência diminui o susto e melhora a escolha.", sinal: "4 semanas com os gastos anotados", facil: "Anote só o gasto de hoje.", dicas: ["Antes da parcela, veja o total.", "Espere 24 horas para o que não é urgente.", "Anotar sem se julgar é o que faz continuar."], passos: [p("Anotar uma semana de gastos", 10, "Registre cada gasto no dia", "Use categorias simples", "Não mude nada ainda"), p("Achar 2 vazamentos", 15, "Abra Finanças e veja as categorias", "Ache 2 gastos que você nem percebe", "Decida: corta, troca ou mantém"), p("Definir um limite", 15, "Escolha uma categoria", "Ponha um limite que dá para cumprir", "Acompanhe por uma semana"), p("Planejar o próximo mês", 25, "Liste o que é fixo e o que vence", "Separe o essencial primeiro", "Marque a data da próxima conferência")] }
 };
+/** projetos da própria pessoa (guardados nos dados dela): mesmo formato, com proj, gasto por passo, info e cores */
+export const usa = meus => { for (const [k, m] of Object.entries(meus || {})) if (LADOS[m?.a] && m.passos?.length && m.dicas?.length) METAS[k] = { ...m, proj: 1 }; };
 export const diaSem = d => new Date(d + "T12:00Z").getUTCDay();
 export const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 /** próxima data em que cai o dia da semana w, contando hoje */
@@ -43,7 +45,7 @@ export function plano(D, metas = {}) {
 }
 /** próximo modelo da área: o que ainda não foi usado; depois recomeça. fora = modelos recusados */
 export function escolhe(D, area, metas = {}, fora = []) {
-  const l = Object.keys(METAS).filter(k => METAS[k].a === area), usados = Object.values(metas), livres = l.filter(k => !fora.includes(k)), base = livres.length ? livres : l;
+  const l = Object.keys(METAS).filter(k => METAS[k].a === area && !METAS[k].proj), usados = Object.values(metas), livres = l.filter(k => !fora.includes(k)), base = livres.length ? livres : l;
   const media = (D.saude_dias || []).map(x => x.m?.sono).filter(Boolean).slice(-7), s = media.reduce((a, b) => a + b, 0) / (media.length || 1);
   if (area === "fisico" && media.length >= 5 && s < 390 && base.includes("fis2") && !usados.includes("fis2")) return "fis2";
   return base.find(k => !usados.includes(k)) || base[usados.filter(k => METAS[k]?.a === area).length % base.length];
@@ -53,9 +55,12 @@ export function cria(k, ini) {
   const m = METAS[k]; return { o: { nome: m.n, categoria: LADOS[m.a][1], motivacao: m.porque, indicador: m.sinal, prazo: soma(ini, 21), status: "Em andamento", progresso: 0, prioridade: "Média" }, marcos: m.passos.map((s, i) => ({ marco: s.t, data: soma(ini, 7 * i), alcancado: false })) };
 }
 /** o passo de hoje: o do dia; sem ele, o atrasado mais recente dos últimos 6 dias */
-export function passoHoje(D, metas, hoje, semFin) {
-  const l = plano(D, metas).filter(x => x.aberto && x.prox?.data && !(semFin && x.a === "dinheiro")); return l.find(x => x.prox.data === hoje) || l.filter(x => x.prox.data < hoje).sort((a, b) => b.prox.data.localeCompare(a.prox.data))[0] || null;
+export function passosHoje(D, metas, hoje, semFin) {
+  const l = plano(D, metas).filter(x => x.aberto && x.prox?.data && !(semFin && x.a === "dinheiro")); const h = l.filter(x => x.prox.data === hoje); return h.length ? h : l.filter(x => x.prox.data < hoje).sort((a, b) => b.prox.data.localeCompare(a.prox.data)).slice(0, 1);
 }
+export const passoHoje = (...a) => passosHoje(...a)[0] || null;
+/** quanto do plano já andou, contando itens marcados do passo atual (0 a 1) */
+export const andou = (x, itens = {}) => (x.feitos + (x.m.proj && x.prox ? Math.min(.9, (itens[x.prox.r.id] || []).length / (x.prox.como.length || 1)) : 0)) / x.passos.length;
 /** passa o passo e os seguintes para frente, sem amontoar: volta a cair no mesmo dia da semana */
 export const adia = (x, hoje) => { const n = Math.max(1, Math.ceil((dia(hoje) + 1 - dia(x.prox.data)) / 7)); return x.passos.filter(s => !s.feito).map(s => ({ id: s.r.id, data: soma(s.data, 7 * n) })); };
 /** a última dica dos lados com ajuda é orientação de apoio: fica na ficha, não no sorteio do dia */

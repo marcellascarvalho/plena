@@ -97,3 +97,5 @@ fieldset{border:0;padding:0;margin:12px 0}legend{font-weight:600;padding:0;margi
 .tb code{white-space:nowrap}
 /* objetivos */
 .como{margin:12px 0;padding-left:24px}.como li{margin:8px 0;padding-left:4px}.pm{border-top:1px solid var(--line);padding:4px 0}.pm summary{min-height:44px;display:flex;align-items:center;font-weight:650}
+.itens{margin:10px 0}.it{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:44px;padding:9px 0;text-align:left;background:none;border:0;color:inherit;font:inherit}.it i{flex:none;width:24px;height:24px;border:2px solid var(--soft);border-radius:7px;display:grid;place-items:center}.it.on i{background:var(--ouro);border-color:var(--ouro)}.it.on i::after{content:"";width:6px;height:11px;border:solid #16233C;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}.it.on span{color:var(--soft)}
+.pal{display:flex;flex-wrap:wrap;gap:12px 18px;margin:14px 0}.pal span{display:flex;align-items:center;gap:8px;font-size:15px}.pal i{width:28px;height:28px;border-radius:8px;border:1px solid var(--line)}
