@@ -39,7 +39,7 @@ export function due(dev, now) {
   for (const a of dev.agenda || []) if (a.d === date && !a.w && at(mins(a.h))) out.push({ key: `${date}#ag${a.id}`, title: a.t, body: a.b, url: "./#" + a.u });
   // prazos: um aviso só para o dia e um só para a véspera; com hora marcada, mais um lembrete 1 hora antes
   const lista = l => l.slice(0, 3).map(d => d.title + (d.time ? `, às ${d.time}` : "")).join("\n") + (l.length > 3 ? `\nE mais ${l.length - 3}.` : ""), junto = (l, h, k, t1, tn) => { if (l.length && at(h)) out.push({ key: `${date}#${k}`, title: l.length === 1 ? t1 : `${l.length} ${tn}`, body: lista(l) }); };
-  junto(vence, 8 * 60 + 30, "hoje", "Vence hoje", "prazos hoje"); junto(D.filter(d => dayNo(d.due) - t === 1), 18 * 60 + 30, "amanha", "Vence amanhã", "prazos amanhã");
+  junto(vence, 8 * 60 + 30, "hoje", "Vence hoje", "prazos hoje"); junto(D.filter(d => dayNo(d.due) - t === 1 && !d.s), 18 * 60 + 30, "amanha", "Vence amanhã", "prazos amanhã");
   for (const d of vence) if (d.time && at(Math.max(0, mins(d.time) - 60))) out.push({ key: `${d.id}#h${d.due}${d.time}`, title: `Prazo às ${d.time}`, body: d.title });
   return out;
 }
