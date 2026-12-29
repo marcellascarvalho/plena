@@ -60,3 +60,7 @@ export function passoHoje(D, metas, hoje, semFin) {
 export const adia = (x, hoje) => { const n = Math.max(1, Math.ceil((dia(hoje) + 1 - dia(x.prox.data)) / 7)); return x.passos.filter(s => !s.feito).map(s => ({ id: s.r.id, data: soma(s.data, 7 * n) })); };
 /** a última dica dos lados com ajuda é orientação de apoio: fica na ficha, não no sorteio do dia */
 export const dicaMeta = (x, hoje) => { const l = x.m.ajuda ? x.m.dicas.slice(0, -1) : x.m.dicas; return l[(dia(hoje) + x.k.charCodeAt(2)) % l.length]; };
+/** religa objetivos do plano que perderam a marca nas preferências, pelo nome e pelos passos */
+export function religa(D, metas = {}) {
+  const r = { ...metas }; for (const o of D.objetivos) if (!r[o.id]) { const e = Object.entries(METAS).find(([, m]) => m.n === o.nome); if (e && D.marcos.some(x => x.objetivo_id === o.id && x.marco === e[1].passos[0].t)) r[o.id] = e[0]; } return r;
+}

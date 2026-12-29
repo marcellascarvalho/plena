@@ -4,7 +4,7 @@ import { PHRASES, AREAS, ORDER } from "./content.js";
 import * as L from "./logic.js";
 import { conducao, ROT, planos, livre } from "./conduz.js";
 import { arruma, encaixa, daDivida, pagamento } from "./banco.js";
-import { LADOS, METAS, DIAS, diaSem, proximoDia, plano, escolhe as qualMeta, cria, passoHoje, adia as adiaMeta, dicaMeta } from "./metas.js";
+import { religa, LADOS, METAS, DIAS, diaSem, proximoDia, plano, escolhe as qualMeta, cria, passoHoje, adia as adiaMeta, dicaMeta } from "./metas.js";
 import { EXTRAS, ALARMES, CURIOSIDADES, horarios, dicaLeitura } from "./extras.js";
 import { mapa, numeros, diaMistico, tira } from "./mistico.js";
 import { EXERC, treino, ciclo, montaPrato, GRUPOS, testaCor, corDoDia, SERVICOS, MOMENTOS, onde } from "./dia.js";
@@ -37,7 +37,7 @@ const ck = async p => { const { data, error } = await p; if (error) throw error;
 async function carregar() {
   const d = await ck(sb.rpc("tudo")); for (const t of [...TABELAS, "registros_habitos", "saude_dias", "cuidados", "automacoes_execucoes", "score_historico"]) d[t] ??= [];
   const p = d.perfis?.[0]; if (!p) await ck(sb.from("perfis").upsert({ nome: "" }));
-  D = d; nome = p?.nome || ""; P = { ...structuredClone(PADRAO), ...(p?.prefs || {}) }; P.auto = { ...PADRAO.auto, ...P.auto }; P.ia = { ...PADRAO.ia, ...P.ia }; P.eu = { ...PADRAO.eu, ...P.eu }; P.carreira = { ...PADRAO.carreira, ...P.carreira }; P.dia = Object.fromEntries(Object.entries(PADRAO.dia).map(([k, v]) => [k, { ...v, ...(P.dia?.[k] || {}) }])); P.extras = Object.fromEntries(Object.entries(EXTRAS).map(([k, v]) => [k, typeof v === "object" ? { ...v, ...(P.extras?.[k] || {}) } : P.extras?.[k] ?? v])); for (const k of PADRAO.home) if (!P.home.includes(k)) P.home.splice(PADRAO.home.indexOf(k), 0, k); tema(); histScore();
+  D = d; nome = p?.nome || ""; P = { ...structuredClone(PADRAO), ...(p?.prefs || {}) }; P.auto = { ...PADRAO.auto, ...P.auto }; P.metas = religa(D, P.metas); P.ia = { ...PADRAO.ia, ...P.ia }; P.eu = { ...PADRAO.eu, ...P.eu }; P.carreira = { ...PADRAO.carreira, ...P.carreira }; P.dia = Object.fromEntries(Object.entries(PADRAO.dia).map(([k, v]) => [k, { ...v, ...(P.dia?.[k] || {}) }])); P.extras = Object.fromEntries(Object.entries(EXTRAS).map(([k, v]) => [k, typeof v === "object" ? { ...v, ...(P.extras?.[k] || {}) } : P.extras?.[k] ?? v])); for (const k of PADRAO.home) if (!P.home.includes(k)) P.home.splice(PADRAO.home.indexOf(k), 0, k); tema(); histScore();
 }
 const prefs = async () => { tema(); await ck(sb.from("perfis").upsert({ nome, prefs: P })); };
 function tema() { document.documentElement.dataset.tema = P.tema === "auto" || !P.tema ? (matchMedia("(prefers-color-scheme:dark)").matches ? "escuro" : "claro") : P.tema; }
