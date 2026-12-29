@@ -39,8 +39,8 @@ async function push(dev: any, m: { key: string; title: string; body: string; url
 const HMe = /^([01]\d|2[0-3]):[0-5]\d$/;
 function extras(e: any) {
   if (!e || typeof e !== "object") return {}; const o: any = { pausa: typeof e.pausa === "string" ? e.pausa.slice(0, 10) : "", leitura: { on: e.leitura?.on ? 1 : 0 } }, h = (v: unknown, d: string) => typeof v === "string" && HMe.test(v) ? v : d;
-  for (const k of ["agua", "levantar", "alongar"] as const) { const a = e[k] || {}, d = (EXTRAS as any)[k]; o[k] = { on: a.on ? 1 : 0, ini: h(a.ini, d.ini), fim: h(a.fim, d.fim), cada: Math.min(480, Math.max(15, +a.cada || d.cada)), uteis: a.uteis ? 1 : 0 }; }
-  o.noticias = { on: e.noticias?.on ? 1 : 0, hora: h(e.noticias?.hora, "08:00"), cidade: String(e.noticias?.cidade || "").slice(0, 60), estado: String(e.noticias?.estado || "").slice(0, 60), temas: temasOk(e.noticias?.temas) }; o.curiosidade = { on: e.curiosidade?.on ? 1 : 0, hora: h(e.curiosidade?.hora, "16:00") };
+  for (const k of ["agua", "mover"] as const) { const d = (EXTRAS as any)[k], a = e[k] || d; o[k] = { on: a.on ? 1 : 0, ini: h(a.ini, d.ini), fim: h(a.fim, d.fim), cada: Math.min(480, Math.max(15, +a.cada || d.cada)), uteis: a.uteis ? 1 : 0 }; }
+  o.frases = { on: e.frases?.on ? 1 : 0 }; o.noticias = { on: e.noticias?.on ? 1 : 0, hora: h(e.noticias?.hora, "08:00"), cidade: String(e.noticias?.cidade || "").slice(0, 60), estado: String(e.noticias?.estado || "").slice(0, 60), temas: temasOk(e.noticias?.temas) }; o.curiosidade = { on: e.curiosidade?.on ? 1 : 0, hora: h(e.curiosidade?.hora, "16:00") };
   o.livros = (Array.isArray(e.livros) ? e.livros : []).slice(0, 80).map((l: any) => ({ t: String(l?.t || "").slice(0, 120), a: String(l?.a || "").slice(0, 80), s: String(l?.s || "").slice(0, 20), n: String(l?.n || "").slice(0, 160) })).filter((l: any) => l.t); return o;
 }
 const str = (x: unknown, n: number) => typeof x === "string" ? x.slice(0, n) : "";
@@ -75,7 +75,7 @@ Deno.serve(async req => {
       try { new Intl.DateTimeFormat("en", { timeZone: b.tz }); } catch { return res({ error: "fuso" }, 400); }
       if (!dev) { const { count } = await db.from("devices").select("id", { count: "exact", head: true }); if ((count ?? 0) >= 25) return res({ error: "limite" }, 403); }
       const deadlines = (Array.isArray(b.deadlines) ? b.deadlines : []).slice(0, 100).filter((d: any) => DT.test(d?.due)).map((d: any) => ({ id: str(d.id, 40), title: str(d.title, 120), due: d.due, time: HM.test(d.time) ? d.time : "", k: d.k === "t" ? "t" : "" }));
-      const agenda = (Array.isArray(b.agenda) ? b.agenda : []).slice(0, 120).filter((a: any) => DT.test(a?.d) && HM.test(a?.h)).map((a: any) => ({ id: str(a.id, 20), d: a.d, h: a.h, t: str(a.t, 80), b: str(a.b, 700), u: /^[a-z]{1,20}$/.test(a.u) ? a.u : "home" }));
+      const agenda = (Array.isArray(b.agenda) ? b.agenda : []).slice(0, 120).filter((a: any) => DT.test(a?.d) && HM.test(a?.h)).map((a: any) => ({ id: str(a.id, 20), d: a.d, h: a.h, t: str(a.t, 80), b: str(a.b, 700), u: /^[a-z]{1,20}$/.test(a.u) ? a.u : "home", ...(a.w ? { w: 1 } : {}) }));
       const { error } = await db.from("devices").upsert({ id: b.id, token_hash: hash, sub: { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } }, name: str(b.name, 30), tz: str(b.tz, 60), times: b.times, day: { date: str(b.day?.date, 10), n: Math.min(7, Math.max(0, +b.day?.n || 0)), area: str(b.day?.area, 12), passos: (Array.isArray(b.day?.passos) ? b.day.passos : []).slice(0, 3).map((x: unknown) => str(x, 120)).filter(Boolean) }, extras: extras(b.extras), deadlines, ...(Array.isArray(b.agenda) ? { agenda } : {}), updated_at: new Date().toISOString() });
       if (error) throw error; return res({ ok: 1 });
     }

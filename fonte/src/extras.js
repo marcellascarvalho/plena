@@ -1,15 +1,13 @@
 // Alarmes, dicas de leitura e curiosidades. Usado na tela e no servidor de avisos.
 export const EXTRAS = {
   agua: { on: 1, ini: "08:00", fim: "20:00", cada: 120, uteis: 0 },
-  levantar: { on: 1, ini: "09:00", fim: "18:00", cada: 60, uteis: 1 },
-  alongar: { on: 1, ini: "10:30", fim: "17:30", cada: 180, uteis: 1 },
-  noticias: { on: 1, hora: "08:00", cidade: "Belo Horizonte", estado: "Minas Gerais" },
-  curiosidade: { on: 1, hora: "16:00" }, leitura: { on: 1 }, pausa: ""
+  mover: { on: 1, ini: "09:00", fim: "17:00", cada: 120, uteis: 1 },
+  frases: { on: 0 }, noticias: { on: 0, hora: "08:00", cidade: "Belo Horizonte", estado: "Minas Gerais" },
+  curiosidade: { on: 0, hora: "16:00" }, leitura: { on: 1 }, pausa: ""
 };
 export const ALARMES = {
   agua: ["Beber água", ["Um copo de água agora.", "Pausa para beber água.", "Encha o copo e beba com calma."]],
-  levantar: ["Levantar da estação", ["Levante e caminhe por dois minutos.", "Saia da cadeira: vá até a janela e volte.", "Fique de pé e dê uma volta curta."]],
-  alongar: ["Alongar", ["Solte os ombros e gire o pescoço devagar.", "Estique os braços acima da cabeça por 20 segundos.", "Abra e feche as mãos e alongue os punhos.", "Alongue as costas: mãos na cintura e peito aberto."]]
+  mover: ["Hora de se mexer", ["Levante e caminhe por dois minutos.", "Saia da cadeira: vá até a janela e volte.", "Fique de pé e dê uma volta curta.", "Solte os ombros e gire o pescoço devagar.", "Estique os braços acima da cabeça por 20 segundos.", "Abra e feche as mãos e alongue os punhos.", "Alongue as costas: mãos na cintura e peito aberto."]]
 };
 const m = s => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 /** Horários de um alarme no dia, em minutos */
