@@ -95,3 +95,5 @@ fieldset{border:0;padding:0;margin:12px 0}legend{font-weight:600;padding:0;margi
 .resp{display:grid;place-items:center;gap:20px;padding:30px 0}.resp i{width:120px;height:120px;border-radius:50%;background:var(--ouro);transform:scale(.6)}.resp .ins{transform:scale(1.15);transition:transform 4s ease-in-out}.resp .sol{transform:scale(.6);transition:transform 6s ease-in-out}.resp p{font:700 22px Manrope,Inter,sans-serif}
 .tb{overflow-x:auto;margin:10px 0}.tb table{width:100%;border-collapse:collapse;font-size:15px}.tb th{text-align:left}.tb td,.tb th{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .tb code{white-space:nowrap}
+/* objetivos */
+.como{margin:12px 0;padding-left:24px}.como li{margin:8px 0;padding-left:4px}.pm{border-top:1px solid var(--line);padding:4px 0}.pm summary{min-height:44px;display:flex;align-items:center;font-weight:650}
