@@ -56,7 +56,7 @@ export function cria(k, ini) {
 }
 /** o passo de hoje: o do dia; sem ele, o atrasado mais recente dos últimos 6 dias */
 export function passosHoje(D, metas, hoje, semFin) {
-  const l = plano(D, metas).filter(x => x.aberto && x.prox?.data && !(semFin && x.a === "dinheiro")); const h = l.filter(x => x.prox.data === hoje); return h.length ? h : l.filter(x => x.prox.data < hoje).sort((a, b) => b.prox.data.localeCompare(a.prox.data)).slice(0, 1);
+  const l = plano(D, metas).filter(x => x.aberto && !x.m.estudo && x.prox?.data && !(semFin && x.a === "dinheiro")); const h = l.filter(x => x.prox.data === hoje); return h.length ? h : l.filter(x => x.prox.data < hoje).sort((a, b) => b.prox.data.localeCompare(a.prox.data)).slice(0, 1);
 }
 export const passoHoje = (...a) => passosHoje(...a)[0] || null;
 /** quanto do plano já andou, contando itens marcados do passo atual (0 a 1) */
