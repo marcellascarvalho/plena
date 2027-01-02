@@ -30,3 +30,23 @@ export function diaMistico(n, data) {
   return { lua: `${FASE[Math.floor(mod(MoonPhase(t) + 22.5, 360) / 45)]} em ${SIGNOS[s]}`, conselho: LUA[s], num, numTexto: NUM[num], carta: c[0], cartaTexto: c[1], cartaDica: c[2], runa: r[0], runaTexto: r[1], orixa: ORIXA[w][0], orixaTexto: ORIXA[w][1], asp };
 }
 export const tira = n => { const l = [...TAROT.keys()], o = []; for (let i = 0; i < n; i++) o.push(TAROT[l.splice(Math.floor(Math.random() * l.length), 1)[0]]); return o; };
+/* Previsão simbólica do dia: planetas de hoje em contato com os pontos do mapa natal e a casa por onde a Lua passa (signos inteiros, a partir do ascendente). */
+export const CORPOS = [["Sol", "Sun", 3], ["Mercúrio", "Mercury", 3], ["Vênus", "Venus", 3], ["Marte", "Mars", 3], ["Júpiter", "Jupiter", 2], ["Saturno", "Saturn", 2]];
+export const TEMA = [["Mais clareza sobre", "Tensão entre o que você quer e"], ["Boa hora para conversar sobre", "Chance de mal-entendido sobre"], ["Leveza e gentileza com", "Vontade de agradar demais pesa sobre"], ["Energia para mexer com", "Pressa e irritação com"], ["Abertura e otimismo com", "Exagero ou promessas demais com"], ["Constância dá resultado com", "Cobrança e cansaço com"]];
+export const FACA = [["Diga com clareza o que você quer", "Escolha uma prioridade e avise quem precisa"], ["Faça a ligação que falta", "Releia antes de enviar"], ["Agradeça a alguém", "Diga não sem se explicar demais"], ["Comece pelo mais difícil", "Respire antes de responder"], ["Peça o que você quer", "Prometa só o que cabe na semana"], ["Avance um passo no projeto longo", "Descanse antes de decidir"]];
+export const PONTOS = [["Sol", "os seus projetos", "o seu Sol"], ["Lua", "as suas emoções", "a sua Lua"], ["Ascendente", "o contato com as pessoas", "o seu ascendente"], ["Meio do Céu", "o trabalho", "o seu Meio do Céu"], ["Mercúrio", "os estudos e textos", "o seu Mercúrio"], ["Vênus", "as relações", "a sua Vênus"], ["Marte", "o seu ritmo", "o seu Marte"]];
+export const CASA = ["você e o seu corpo", "o que você valoriza", "conversas e trajetos", "casa e família", "lazer e criação", "rotina e cuidados", "parcerias", "acordos e intimidade", "estudos e planos", "carreira", "amigos e projetos", "descanso e silêncio"];
+export const VERBO = ASP.map(a => a[1]);
+/** tom: 0 favorável, 1 tenso. Conjunção de Marte ou Saturno conta como tensa. */
+export const tomDe = (p, a) => a === 2 || a === 4 || (a === 0 && (p === 3 || p === 5)) ? 1 : 0;
+export function transito(n, data) {
+  const t = MakeTime(new Date(data + "T15:00:00Z")), M = mapa(n), pos = k => M.find(x => x.k === k).lon, l = [];
+  for (const larga of [1, 2, 4]) if (!l.length) CORPOS.forEach(([, c, orbe], p) => { const x = lon(c, t); PONTOS.forEach(([k], q) => { const d = Math.abs(mod(x - pos(k) + 180, 360) - 180); ASP.forEach(([g], a) => { const o = Math.abs(d - g); if (o <= orbe * larga) l.push({ p, a, q, o: o / orbe }); }); }); });
+  l.sort((x, y) => x.o - y.o); const v = l.slice(0, 3), dia = Math.round(Date.parse(data + "T00:00Z") / 864e5);
+  return { ...(v.length ? v[dia % v.length] : { p: -1, a: 0, q: 0 }), casa: mod(Math.floor(lon("Moon", t) / 30) - Math.floor(pos("Ascendente") / 30), 12), signo: Math.floor(pos("Sol") / 30) };
+}
+export function previsao(n, data) {
+  const x = transito(n, data), s = SIGNOS[x.signo], foco = `A Lua põe o foco em ${CASA[x.casa]}.`;
+  if (x.p < 0) return { signo: s, texto: "Dia sem grande tensão no seu mapa.", foco, faca: "Siga no seu ritmo.", base: "" };
+  const k = tomDe(x.p, x.a); return { signo: s, texto: `${TEMA[x.p][k]} ${PONTOS[x.q][1]}.`, foco, faca: FACA[x.p][k] + ".", base: `${CORPOS[x.p][0]} ${VERBO[x.a]} ${PONTOS[x.q][2]}` };
+}
